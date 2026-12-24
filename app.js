@@ -181,6 +181,9 @@ async function refreshTeacher(){
   if(!box) return;
   const data=await rpc('teacher_get_session',{p_session_id:teacherSessionId});
   const s=data.session;
+  // Polling must not erase a stage/status the teacher has selected but not yet submitted.
+  const selectedStage=document.querySelector('#stage')?.value || s.stage_key;
+  const selectedStatus=document.querySelector('#status')?.value || s.status;
   const studentUrl=`${location.origin}${location.pathname}?mode=student&code=${s.join_code}`;
   const projectorUrl=`${location.origin}${location.pathname}?mode=projector&code=${s.join_code}`;
   box.innerHTML=`
@@ -194,10 +197,10 @@ async function refreshTeacher(){
       <span class="badge">${esc(s.status)}</span></p>
       <div class="toolbar">
         <div><label>目前階段</label><select id="stage">
-          ${Object.entries(STAGES).map(([k,v])=>`<option value="${k}" ${k===s.stage_key?'selected':''}>${esc(v.title)}</option>`).join('')}
+          ${Object.entries(STAGES).map(([k,v])=>`<option value="${k}" ${k===selectedStage?'selected':''}>${esc(v.title)}</option>`).join('')}
         </select></div>
         <div><label>提交狀態</label><select id="status">
-          ${['open','locked','closed'].map(x=>`<option ${x===s.status?'selected':''}>${x}</option>`).join('')}
+          ${['open','locked','closed'].map(x=>`<option ${x===selectedStatus?'selected':''}>${x}</option>`).join('')}
         </select></div>
         <div><button class="primary" id="setStage">更新階段</button></div>
       </div>

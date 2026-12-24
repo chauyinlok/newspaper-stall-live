@@ -2,8 +2,6 @@
 -- 在 Supabase Dashboard > SQL Editor 整段執行一次。
 -- 安全原則：瀏覽器不能直接讀寫資料表，只能呼叫下面受限制的 RPC functions。
 
-create extension if not exists pgcrypto;
-
 create table if not exists public.sessions (
   id uuid primary key default gen_random_uuid(),
   join_code text not null unique,
@@ -56,7 +54,7 @@ revoke all on public.sessions, public.groups, public.submissions, public.votes f
 
 create or replace function public.hash_token(p_token text)
 returns text language sql immutable as $$
-  select encode(digest(coalesce(p_token,''), 'sha256'), 'hex')
+  select encode(sha256(convert_to(coalesce(p_token,''), 'UTF8')), 'hex')
 $$;
 
 create or replace function public.make_join_code()
