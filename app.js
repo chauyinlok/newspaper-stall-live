@@ -19,7 +19,13 @@ const STAGES = {
     ['ai_output','貼上 AI 生成原文','textarea']
   ]},
   ai_check: { title: 'AI 稿體檢', fields: [
-    ['checklist','逐項寫：人名地址／引語／數據／現場觀察／人味／可信度；每項俾 ✅ 或 ❌ 同證據','textarea'],
+    ['check_names_addresses','人名、地址是否真實可查？','choice',['可信','不可信']],
+    ['check_quotes','引語是否可信？','choice',['可信','不可信']],
+    ['check_data','數據能否核實？','choice',['可信','不可信']],
+    ['check_observation','有沒有真正的現場觀察？','choice',['可信','不可信']],
+    ['check_human_detail','有沒有具體的人味和細節？','choice',['可信','不可信']],
+    ['check_overall','整體是否可信？','choice',['可信','不可信']],
+    ['evidence','證據：引用原文，說明你點樣判斷','textarea'],
     ['verdict','你信唔信呢篇報道？點解？','textarea']
   ]},
   rewrite: { title: '人類記者反擊：改寫', fields: [
@@ -79,7 +85,7 @@ const STAGE_CONTENT = {
   },
   ai_check: {
     kicker:'第五幕', headline:'AI 稿體檢',
-    instructions:['逐項檢查 AI 原文，不要只憑感覺說可信或不可信。','每項給 ✅ 或 ❌，並引用原文證據。','最後判斷：你信不信這篇報道？為什麼？'],
+    instructions:['逐項檢查 AI 原文，按「可信」或「不可信」。','在證據欄引用原文，說明判斷理由。','最後判斷：你信不信這篇報道？為什麼？'],
     revealTitle:'六項檢查', reveal:'1. 人名、地址是否真實可查？\n2. 引語是真訪問，還是 AI 捏造？\n3. 數據能否核實？\n4. 有沒有真正的現場觀察？\n5. 有沒有具體的人味和細節？\n6. 整體是否可信？'
   },
   rewrite: {
@@ -148,9 +154,29 @@ function bindStageBrief(){
 }
 
 function esc(v){return String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function payloadText(payload){
+function payloadText(payload, stageKey){
   if(!payload || typeof payload !== 'object') return '';
-  return Object.entries(payload).map(([k,v])=>`${k}:\n${v}`).join('\n\n');
+  const labels={
+    ai_tool:'使用的 AI 工具', prompt:'實際使用的 Prompt', ai_output:'AI 生成原文',
+    checklist:'六項檢查', ai_critique:'AI 批改原文'
+  };
+  (STAGES[stageKey]?.fields||[]).forEach(([key,label])=>labels[key]=label);
+  return Object.entries(payload).map(([k,v])=>`${labels[k]||k}：\n${v}`).join('\n\n');
+}
+function captureFormState(root=document){
+  const state={};
+  root.querySelectorAll('input[id],select[id],textarea[id]').forEach(el=>state[el.id]=el.value);
+  return state;
+}
+function restoreFormState(state, root=document){
+  Object.entries(state||{}).forEach(([id,value])=>{
+    const el=root.querySelector('#'+CSS.escape(id));
+    if(el) el.value=value;
+  });
+  document.querySelectorAll('[data-choice-field]').forEach(btn=>{
+    const input=document.querySelector('#field-'+btn.dataset.choiceField);
+    btn.classList.toggle('selected', input?.value===btn.dataset.choiceValue);
+  });
 }
 function randomToken(){
   const a = new Uint8Array(32); crypto.getRandomValues(a);
@@ -187,7 +213,7 @@ function submissionCards(submissions, teacher=false){
       <span class="badge ${esc(s.status)}">${esc(s.status)}</span></div>
       <h3>${esc(s.group_name || '')}</h3>
       <p class="muted">${esc(STAGES[s.stage_key]?.title || s.stage_key)} · ${esc(new Date(s.updated_at).toLocaleString('zh-HK'))}</p>
-      <div class="payload">${esc(payloadText(s.payload))}</div>
+      <div class="payload">${esc(payloadText(s.payload,s.stage_key))}</div>
       ${teacher ? `
         <button class="primary" data-moderate="${s.id}" data-status="approved">批准顯示</button>
         <button class="ghost" data-moderate="${s.id}" data-status="pending">待審</button>
@@ -281,6 +307,7 @@ async function refreshTeacher(){
   // Polling must not erase a stage/status the teacher has selected but not yet submitted.
   const selectedStage=document.querySelector('#stage')?.value || s.stage_key;
   const selectedStatus=document.querySelector('#status')?.value || s.status;
+  const formState=captureFormState(box);
   const studentUrl=`${location.origin}${location.pathname}?mode=student&code=${s.join_code}`;
   const projectorUrl=`${location.origin}${location.pathname}?mode=projector&code=${s.join_code}`;
   box.innerHTML=`
@@ -310,6 +337,7 @@ async function refreshTeacher(){
     <section class="card"><h2>報社</h2>${groupCards(data.groups)}</section>
     <section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>`;
 
+  restoreFormState(formState,box);
   bindStageBrief();
   if(window.QRCode) QRCode.toCanvas(document.querySelector('#qr'),studentUrl,{width:280});
   document.querySelector('#setStage').onclick=async()=>{
@@ -395,7 +423,10 @@ function stageForm(stageKey, existing={}){
   return `${stageBrief(stageKey,'student')}<section class="card"><h2>${esc(stage.title)}｜提交</h2>
     ${stage.fields.map(([key,label,type,options])=>`
       <label>${esc(label)}</label>
-      ${type==='select'
+      ${type==='choice'
+        ? `<input type="hidden" id="field-${key}" value="${esc(existing[key]||'')}">
+           <div class="choice-row">${options.map(o=>`<button type="button" class="choice-button ${existing[key]===o?'selected':''}" data-choice-field="${key}" data-choice-value="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
+        : type==='select'
         ? `<select id="field-${key}">${options.map(o=>`<option ${existing[key]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
         : type==='textarea'
           ? `<textarea id="field-${key}">${esc(existing[key]||(key==='prompt'?STAGE_CONTENT[stageKey]?.copyPrompt||'':''))}</textarea>`
@@ -411,9 +442,7 @@ async function refreshStudent(){
     p_join_code:student.joinCode,p_group_code:student.groupCode,p_claim_token:student.token});
   const s=data.session;
   const mine=(data.my_submissions||[]).find(x=>x.stage_key===s.stage_key);
-  const activeElement=document.activeElement;
-  const isEditing=activeElement && ['INPUT','TEXTAREA','SELECT'].includes(activeElement.tagName);
-  if(isEditing && document.querySelector('#submitWork')) return;
+  const formState=captureFormState();
 
   app.innerHTML=`
     <section class="card own-group">
@@ -427,9 +456,15 @@ async function refreshStudent(){
       '<section class="card"><p>老師暫時鎖定提交，請等指示。</p></section>'}
     ${s.stage_key==='headline_vote' && s.status==='open' ? voteForm(data.groups,data.my_group.code) : ''}
     ${s.stage_key==='headline_vote' ? `<section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>` : ''}
-    <section><h2>老師已批准公開嘅作品</h2>${submissionCards((data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key))}</section>`;
+    <section><h2>本報社已批准作品</h2>${submissionCards((data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key && x.group_code===data.my_group.code))}</section>`;
 
+  restoreFormState(formState);
   bindStageBrief();
+  document.querySelectorAll('[data-choice-field]').forEach(btn=>btn.onclick=()=>{
+    document.querySelector('#field-'+btn.dataset.choiceField).value=btn.dataset.choiceValue;
+    document.querySelectorAll(`[data-choice-field="${btn.dataset.choiceField}"]`)
+      .forEach(x=>x.classList.toggle('selected',x===btn));
+  });
   document.querySelector('#leave').onclick=()=>{
     if(confirm('離開後，呢部裝置要重新領取組別；已領取組別可能需要老師處理。')){
       student=null;localStorage.removeItem('studentClaim');clearInterval(pollTimer);renderStudent();
