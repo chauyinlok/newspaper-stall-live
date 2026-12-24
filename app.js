@@ -50,6 +50,103 @@ const STAGES = {
   closed: { title: '活動完結', fields: [] }
 };
 
+const AI_DRAFT_PROMPT = `請用香港報紙新聞報道的文體，寫一篇約200字的報道：深水埗一間經營45年的報紙檔即將結業，檔主陳伯今年72歲，生意淡薄，加上租金上升，決定退休。請加入標題、導語、陳伯的說話，以及街坊的反應。`;
+const AI_CRITIQUE_PROMPT = `請你扮演一位嚴格的新聞學教授，批評以下由學生改寫的新聞稿。請列出3個問題、3個優點，並給予1至10分。批評時請特別檢查：事實是否可證實、引語是否可信、有沒有現場觀察、是否有人味、標題與內容是否相符。
+
+【在此貼上你組的改寫稿】`;
+
+const STAGE_CONTENT = {
+  lobby: {
+    kicker:'第一幕', headline:'報社成立',
+    instructions:['每組成立一間報社，改一個報社名。','每組只用一部主要裝置加入及提交。','等老師指示後，進入紀錄片觀察。'],
+    revealTitle:'今日要追問的問題', reveal:'當最後一個報紙檔消失，消失的只是賣報紙的地方，還是一種社區關係？'
+  },
+  observation: {
+    kicker:'第二幕', headline:'先看，再判斷',
+    instructions:['觀看紀錄片片段時，留意人物、動作、說話和社區關係。','不要急於下結論，先記錄你真正看見和聽見的證據。','完成後，在學生端提交三項觀察。'],
+    revealTitle:'五個新聞價值', reveal:'影響力｜時效性｜接近性｜衝突性｜人情趣味'
+  },
+  news_flash: {
+    kicker:'第三幕', headline:'新聞價值快閃戰',
+    instructions:['逐一判斷六個情境是不是新聞。','每項都要指出最相關的新聞價值。','用一句說話交代理由，不要只寫「是」或「不是」。'],
+    revealTitle:'六個情境', reveal:'1. 深水埗最後一間報紙檔結業\n2. 學校附近茶餐廳加價\n3. 教育局宣布 DSE 新增 AI 科\n4. TikTok 流傳未經證實的過期食物消息\n5. 同班同學舉行生日派對\n6. 建議把報紙檔改成社區迷你圖書館'
+  },
+  ai_draft: {
+    kicker:'第四幕', headline:'AI 記者實驗室',
+    instructions:['複製下面的標準 prompt。','貼到你組慣用的 AI 工具生成報道。','將 AI 工具名稱、實際使用的 prompt 和 AI 原文貼回學生端。','不要在 AI 工具或本系統輸入姓名、學號或私人資料。'],
+    copyPrompt:AI_DRAFT_PROMPT,
+    revealTitle:'先不要改稿', reveal:'這一階段要保留 AI 原文。下一階段才逐項檢查它有沒有捏造、遺漏或假裝到過現場。'
+  },
+  ai_check: {
+    kicker:'第五幕', headline:'AI 稿體檢',
+    instructions:['逐項檢查 AI 原文，不要只憑感覺說可信或不可信。','每項給 ✅ 或 ❌，並引用原文證據。','最後判斷：你信不信這篇報道？為什麼？'],
+    revealTitle:'六項檢查', reveal:'1. 人名、地址是否真實可查？\n2. 引語是真訪問，還是 AI 捏造？\n3. 數據能否核實？\n4. 有沒有真正的現場觀察？\n5. 有沒有具體的人味和細節？\n6. 整體是否可信？'
+  },
+  rewrite: {
+    kicker:'第六幕', headline:'人類記者反擊戰',
+    instructions:['改寫 AI 稿，補回記者應有的查證、現場感和人味。','新增內容必須標示來源狀態。','想像出來的引語不能冒充真訪問。'],
+    revealTitle:'AI 三大死穴', reveal:'幻覺：會一本正經地捏造。\n冇腳：沒有真正到過現場。\n冇心：可以模仿感動，卻沒有親身感受。\n\n來源標示：已證實／合理想像待證實／不可刊登。'
+  },
+  headline: {
+    kicker:'第七幕', headline:'頭版標題生死戰',
+    instructions:['按你組抽到的媒體身份寫一個頭版標題。','想清楚目標讀者是誰。','標題要吸引人，但不能扭曲事實。'],
+    revealTitle:'四種媒體身份', reveal:'嚴肅大報｜免費報紙｜網媒｜社交媒體小編\n\n同一件事，換了讀者和商業模式，標題會怎樣變？'
+  },
+  headline_vote: {
+    kicker:'第七幕', headline:'標題投票',
+    instructions:['閱讀各組已批准公開的標題。','投選最專業標題。','再投選最「呃 Click」標題。','不要投自己組。'],
+    revealTitle:'投票前想一想', reveal:'吸引點擊和誤導讀者之間，界線在哪裡？'
+  },
+  roleplay: {
+    kicker:'第八幕', headline:'你肯唔肯刊？',
+    instructions:['三人分別扮演陳伯、記者和總編輯。','記者追問關鍵問題，陳伯回應。','總編輯最後判決：照刊、刊但要改，或不刊。','判決必須同時考慮新聞價值和對陳伯的影響。'],
+    revealTitle:'總編輯要問的問題', reveal:'這件事值得公眾知道嗎？\n報道會否傷害陳伯？\n有沒有未核實的內容？\n刊出前還欠哪一步查證？'
+  },
+  ai_critique: {
+    kicker:'第九幕', headline:'AI 終極對決',
+    instructions:['複製標準 prompt，並貼上你組的改寫稿。','用你組慣用的 AI 工具取得批改。','將 AI 工具、實際 prompt 和批改原文貼回學生端。','最少反駁一項你不同意的 AI 批評。'],
+    copyPrompt:AI_CRITIQUE_PROMPT,
+    revealTitle:'不要被分數牽着走', reveal:'AI 給的分數只是意見，不是判決。你要指出它哪裡看錯、漏看或用錯標準。'
+  },
+  reflection: {
+    kicker:'終幕', headline:'當最後一個報紙檔消失……',
+    instructions:['寫下今日最記得的一樣東西。','可以是一個畫面、一句說話、一個判斷，或一個仍然未解的問題。'],
+    revealTitle:'最後一問', reveal:'如果沒有記者到場、查證和聆聽，只剩下 AI 生成的文字，還算不算新聞？'
+  },
+  closed: {
+    kicker:'完結', headline:'活動完結',
+    instructions:['謝謝各間報社。','請等老師作最後總結。']
+  }
+};
+
+const openReveals = new Set();
+function stageBrief(stageKey, audience='student'){
+  const c=STAGE_CONTENT[stageKey];
+  if(!c) return '';
+  const revealId=`reveal-${audience}-${stageKey}`;
+  return `<section class="card stage-brief ${audience}">
+    <div class="stage-kicker">${esc(c.kicker)}</div>
+    <h2>${esc(c.headline)}</h2>
+    <ol>${c.instructions.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+    ${c.copyPrompt ? `<div class="prompt-box"><h3>標準 Prompt</h3><div class="payload">${esc(c.copyPrompt)}</div>
+      ${audience==='student' ? '<button class="primary" id="copyPrompt">複製 Prompt</button>' : ''}</div>` : ''}
+    ${c.reveal ? `<details class="reveal" data-reveal-id="${revealId}" ${openReveals.has(revealId)?'open':''}>
+      <summary>${esc(c.revealTitle || '顯示內容')}</summary><div class="payload">${esc(c.reveal)}</div></details>` : ''}
+  </section>`;
+}
+function bindStageBrief(){
+  document.querySelectorAll('details[data-reveal-id]').forEach(d=>{
+    d.ontoggle=()=>d.open ? openReveals.add(d.dataset.revealId) : openReveals.delete(d.dataset.revealId);
+  });
+  const copy=document.querySelector('#copyPrompt');
+  if(copy) copy.onclick=async()=>{
+    const stageKey=Object.keys(STAGE_CONTENT).find(k=>document.querySelector('.stage-brief h2')?.textContent===STAGE_CONTENT[k].headline);
+    const text=STAGE_CONTENT[stageKey]?.copyPrompt || '';
+    try{await navigator.clipboard.writeText(text);copy.textContent='已複製';}
+    catch{alert('未能自動複製，請長按 Prompt 文字手動複製。');}
+  };
+}
+
 function esc(v){return String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function payloadText(payload){
   if(!payload || typeof payload !== 'object') return '';
@@ -98,11 +195,11 @@ function submissionCards(submissions, teacher=false){
     </article>`).join('')}</div>`;
 }
 
-function groupCards(groups){
-  return `<div class="grid compact">${(groups||[]).map(g=>`
+function groupCards(groups, projector=false){
+  return `<div class="${projector?'projector-groups':'grid compact'}">${(groups||[]).map(g=>`
     <article class="card group-card">
       <div class="group-letter">${esc(g.code)}</div>
-      <strong>${esc(g.name || '未命名')}</strong>
+      <strong class="group-name">${esc(g.name || '未命名')}</strong>
       <p class="muted">${g.claimed ? '已加入' : '等待加入'}</p>
     </article>`).join('')}</div>`;
 }
@@ -208,10 +305,12 @@ async function refreshTeacher(){
       <button class="ghost" id="exportCsv">匯出 CSV</button>
       <button class="danger" id="deleteSession">刪除課堂資料</button>
     </section>
+    ${stageBrief(s.stage_key,'teacher')}
+    <section><h2>提交審核（待審 ${(data.submissions||[]).filter(x=>x.status==='pending').length} 項）</h2>${submissionCards(data.submissions,true)}</section>
     <section class="card"><h2>報社</h2>${groupCards(data.groups)}</section>
-    <section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>
-    <section><h2>提交審核</h2>${submissionCards(data.submissions,true)}</section>`;
+    <section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>`;
 
+  bindStageBrief();
   if(window.QRCode) QRCode.toCanvas(document.querySelector('#qr'),studentUrl,{width:280});
   document.querySelector('#setStage').onclick=async()=>{
     try{
@@ -293,13 +392,13 @@ async function renderStudent(){
 function stageForm(stageKey, existing={}){
   const stage=STAGES[stageKey];
   if(!stage || !stage.fields.length) return '';
-  return `<section class="card"><h2>${esc(stage.title)}</h2>
+  return `${stageBrief(stageKey,'student')}<section class="card"><h2>${esc(stage.title)}｜提交</h2>
     ${stage.fields.map(([key,label,type,options])=>`
       <label>${esc(label)}</label>
       ${type==='select'
         ? `<select id="field-${key}">${options.map(o=>`<option ${existing[key]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`
         : type==='textarea'
-          ? `<textarea id="field-${key}">${esc(existing[key]||'')}</textarea>`
+          ? `<textarea id="field-${key}">${esc(existing[key]||(key==='prompt'?STAGE_CONTENT[stageKey]?.copyPrompt||'':''))}</textarea>`
           : `<input id="field-${key}" value="${esc(existing[key]||'')}">`}
     `).join('')}
     <button class="primary" id="submitWork">提交／更新</button>
@@ -317,7 +416,7 @@ async function refreshStudent(){
   if(isEditing && document.querySelector('#submitWork')) return;
 
   app.innerHTML=`
-    <section class="card">
+    <section class="card own-group">
       <span class="badge">${esc(data.my_group.code)} 組</span>
       <h2>${esc(data.my_group.name)}</h2>
       <p>目前階段：<strong>${esc(STAGES[s.stage_key]?.title||s.stage_key)}</strong>
@@ -327,10 +426,10 @@ async function refreshStudent(){
     ${s.status==='open' ? stageForm(s.stage_key,mine?.payload||{}) :
       '<section class="card"><p>老師暫時鎖定提交，請等指示。</p></section>'}
     ${s.stage_key==='headline_vote' && s.status==='open' ? voteForm(data.groups,data.my_group.code) : ''}
-    <section class="card"><h2>報社</h2>${groupCards(data.groups)}</section>
-    <section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>
-    <section><h2>老師已批准公開嘅作品</h2>${submissionCards(data.approved_submissions)}</section>`;
+    ${s.stage_key==='headline_vote' ? `<section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>` : ''}
+    <section><h2>老師已批准公開嘅作品</h2>${submissionCards((data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key))}</section>`;
 
+  bindStageBrief();
   document.querySelector('#leave').onclick=()=>{
     if(confirm('離開後，呢部裝置要重新領取組別；已領取組別可能需要老師處理。')){
       student=null;localStorage.removeItem('studentClaim');clearInterval(pollTimer);renderStudent();
@@ -395,14 +494,16 @@ async function refreshProjector(){
   const s=data.session;
   const current=(data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key);
   app.innerHTML=`
-    <section class="card" style="text-align:center">
-      <p class="muted">加入碼</p><div class="join-code">${esc(s.join_code)}</div>
-      <h2>${esc(STAGES[s.stage_key]?.title||s.stage_key)}</h2>
-      <p>${s.group_count} 間報社 · ${esc(s.status)}</p>
+    <section class="card projector-head">
+      <div><p class="muted">加入碼</p><div class="join-code">${esc(s.join_code)}</div></div>
+      <div><h2>${esc(STAGES[s.stage_key]?.title||s.stage_key)}</h2>
+      <p>${s.group_count} 間報社 · ${esc(s.status)}</p></div>
     </section>
-    <section class="card"><h2>報社</h2>${groupCards(data.groups)}</section>
-    <section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>
-    <section><h2>已批准作品</h2>${submissionCards(current.length?current:data.approved_submissions)}</section>`;
+    ${stageBrief(s.stage_key,'projector')}
+    <section class="card"><h2 class="projector-section-title">各間報社</h2>${groupCards(data.groups,true)}</section>
+    ${s.stage_key==='headline_vote' ? `<section class="card"><h2 class="projector-section-title">投票結果</h2>${voteResults(data.vote_results)}</section>` : ''}
+    <section><h2 class="projector-section-title">已批准作品</h2>${submissionCards(current)}</section>`;
+  bindStageBrief();
 }
 
 (async()=>{
