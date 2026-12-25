@@ -11,7 +11,12 @@ const STAGES = {
     ['moment','最觸動你嘅一個畫面或一句說話','textarea']
   ]},
   news_flash: { title: '新聞價值快閃戰', fields: [
-    ['answers','六個情境嘅判斷（逐行寫：情境編號／係或唔係新聞／新聞價值／一句理由）','textarea']
+    ['scenario_1','情境一：旺角一間經營多年的報紙檔即將結業，檔主之一的超哥決定退休。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
+    ['scenario_2','情境二：學校附近一間茶餐廳宣布加價。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
+    ['scenario_3','情境三：教育局宣布 DSE 新增 AI 科。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
+    ['scenario_4','情境四：今早港鐵站突然停電，大批乘客滯留。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
+    ['scenario_5','情境五：網上流傳未經證實的過期食物消息，涉事商戶公開否認。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
+    ['scenario_6','情境六：同班同學舉行生日派對。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']]
   ]},
   ai_draft: { title: 'AI 寫稿', fields: [
     ['ai_tool','使用嘅 AI 工具／模型（如知道）','text'],
@@ -40,9 +45,9 @@ const STAGES = {
   headline_vote: { title: '標題投票', fields: [] },
   roleplay: { title: '你肯唔肯刊？角色扮演', fields: [
     ['questions','記者問咗咩關鍵問題？','textarea'],
-    ['source_response','陳伯回應要點','textarea'],
+    ['source_response','超哥回應要點','textarea'],
     ['decision','總編輯判決','choice',['照刊','刊但要改','唔刊']],
-    ['reason','判決理由（新聞價值＋對陳伯嘅影響）','textarea']
+    ['reason','判決理由（新聞價值＋對超哥嘅影響）','textarea']
   ]},
   ai_critique: { title: 'AI 終極對決', fields: [
     ['ai_tool','使用嘅 AI 工具／模型（如知道）','text'],
@@ -56,7 +61,7 @@ const STAGES = {
   closed: { title: '活動完結', fields: [] }
 };
 
-const AI_DRAFT_PROMPT = `請用香港報紙新聞報道的文體，寫一篇約200字的報道：深水埗一間經營45年的報紙檔即將結業，檔主陳伯今年72歲，生意淡薄，加上租金上升，決定退休。請加入標題、導語、陳伯的說話，以及街坊的反應。`;
+const AI_DRAFT_PROMPT = `請用香港報紙新聞報道的文體，寫一篇約200字的報道：旺角一間經營多年的報紙檔即將結業，檔主之一的超哥年紀漸大，生意淡薄，加上疫情衝擊之後，決定退休。請加入標題、導語、超哥的說話，以及街坊的反應。`;
 const AI_CRITIQUE_PROMPT = `請你扮演一位嚴格的新聞學教授，批評以下由學生改寫的新聞稿。請列出3個問題、3個優點，並給予1至10分。批評時請特別檢查：事實是否可證實、引語是否可信、有沒有現場觀察、是否有人味、標題與內容是否相符。
 
 【在此貼上你組的改寫稿】`;
@@ -74,12 +79,14 @@ const STAGE_CONTENT = {
   },
   news_flash: {
     kicker:'第三幕', headline:'新聞價值快閃戰',
-    instructions:['逐一判斷六個情境是不是新聞。','每項都要指出最相關的新聞價值。','用一句說話交代理由，不要只寫「是」或「不是」。'],
-    revealTitle:'六個情境', reveal:'1. 深水埗最後一間報紙檔結業\n2. 學校附近茶餐廳加價\n3. 教育局宣布 DSE 新增 AI 科\n4. TikTok 流傳未經證實的過期食物消息\n5. 同班同學舉行生日派對\n6. 建議把報紙檔改成社區迷你圖書館'
+    instructions:['五個新聞價值：影響力、時效性、接近性、衝突性、人情趣味。','逐個情境選擇最主要的一個新聞價值。','六題完成後提交，等老師逐題講解。'],
+    revealAudience:['teacher','projector'],
+    revealTitle:'老師參考答案', reveal:'1. 人情趣味\n2. 接近性\n3. 影響力\n4. 時效性\n5. 衝突性\n6. 人情趣味（但新聞價值較低）'
   },
   ai_draft: {
     kicker:'第四幕', headline:'AI 記者實驗室',
-    instructions:['複製下面的標準 prompt。','貼到你組慣用的 AI 工具生成報道。','將 AI 工具名稱、實際使用的 prompt 和 AI 原文貼回學生端。','不要在 AI 工具或本系統輸入姓名、學號或私人資料。'],
+    instructions:['先觀看參考影片，留意超哥和報紙檔的真實處境。','複製下面的標準 prompt。','貼到你組慣用的 AI 工具生成報道。','將 AI 工具名稱、實際使用的 prompt 和 AI 原文貼回學生端。','不要在 AI 工具或本系統輸入姓名、學號或私人資料。'],
+    videoUrl:'https://youtu.be/j3q2swa9FXE?si=v0htD7xz8Qw6N6mv',
     copyPrompt:AI_DRAFT_PROMPT,
     revealTitle:'先不要改稿', reveal:'這一階段要保留 AI 原文。下一階段才逐項檢查它有沒有捏造、遺漏或假裝到過現場。'
   },
@@ -105,8 +112,8 @@ const STAGE_CONTENT = {
   },
   roleplay: {
     kicker:'第八幕', headline:'你肯唔肯刊？',
-    instructions:['三人分別扮演陳伯、記者和總編輯。','記者追問關鍵問題，陳伯回應。','總編輯最後判決：照刊、刊但要改，或不刊。','判決必須同時考慮新聞價值和對陳伯的影響。'],
-    revealTitle:'總編輯要問的問題', reveal:'這件事值得公眾知道嗎？\n報道會否傷害陳伯？\n有沒有未核實的內容？\n刊出前還欠哪一步查證？'
+    instructions:['三人分別扮演超哥、記者和總編輯。','記者追問關鍵問題，超哥回應。','總編輯最後判決：照刊、刊但要改，或不刊。','判決必須同時考慮新聞價值和對超哥的影響。'],
+    revealTitle:'總編輯要問的問題', reveal:'這件事值得公眾知道嗎？\n報道會否傷害超哥？\n有沒有未核實的內容？\n刊出前還欠哪一步查證？'
   },
   ai_critique: {
     kicker:'第九幕', headline:'AI 終極對決',
@@ -355,7 +362,9 @@ async function refreshTeacher(){
     catch(e){showError(e);}
   });
   document.querySelector('#exportJson').onclick=()=>download(
-    `newspaper-stall-${s.join_code}.json`,JSON.stringify(data,null,2),'application/json');
+    `newspaper-stall-${s.join_code}.json`,
+    JSON.stringify({...data,export_version:2,exported_at:new Date().toISOString()},null,2),
+    'application/json');
   document.querySelector('#exportCsv').onclick=()=>download(
     `newspaper-stall-${s.join_code}.csv`,toCsv(data.submissions),'text/csv;charset=utf-8');
   document.querySelector('#deleteSession').onclick=async()=>{
@@ -373,8 +382,12 @@ function download(name,content,type){
 }
 function csvCell(v){return `"${String(v??'').replaceAll('"','""')}"`;}
 function toCsv(submissions){
-  const rows=[['group_code','group_name','stage_key','status','updated_at','payload_json']];
-  (submissions||[]).forEach(s=>rows.push([s.group_code,s.group_name,s.stage_key,s.status,s.updated_at,JSON.stringify(s.payload)]));
+  const payloadKeys=[...new Set((submissions||[]).flatMap(s=>Object.keys(s.payload||{})))];
+  const rows=[['group_code','group_name','stage_key','status','updated_at',...payloadKeys,'payload_json']];
+  (submissions||[]).forEach(s=>rows.push([
+    s.group_code,s.group_name,s.stage_key,s.status,s.updated_at,
+    ...payloadKeys.map(k=>s.payload?.[k]??''),JSON.stringify(s.payload)
+  ]));
   return '\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\n');
 }
 
@@ -437,6 +450,22 @@ function stageForm(stageKey, existing={}){
     <p class="muted">提交後先由老師審核，批准後先會喺投影端公開。</p></section>`;
 }
 
+function approvedGallery(submissions){
+  const approved=submissions||[];
+  if(!approved.length) return '<p>暫時未有已批准作品。</p>';
+  return Object.keys(STAGES).map(stageKey=>{
+    const items=approved.filter(x=>x.stage_key===stageKey);
+    if(!items.length) return '';
+    return `<details class="gallery-stage" open>
+      <summary>${esc(STAGES[stageKey].title)}（${items.length} 間報社）</summary>
+      ${items.map(x=>`<details class="gallery-item">
+        <summary>${esc(x.group_code)} 組 · ${esc(x.group_name||'')}</summary>
+        <pre>${esc(payloadText(x.payload,x.stage_key))}</pre>
+      </details>`).join('')}
+    </details>`;
+  }).join('');
+}
+
 async function refreshStudent(){
   if(!student) return;
   let data;
@@ -471,7 +500,9 @@ async function refreshStudent(){
       '<section class="card"><p>老師暫時鎖定提交，請等指示。</p></section>'}
     ${s.stage_key==='headline_vote' && s.status==='open' ? voteForm(data.groups,data.my_group.code) : ''}
     ${s.stage_key==='headline_vote' ? `<section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>` : ''}
-    <section><h2>本報社已批准作品</h2>${submissionCards((data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key && x.group_code===data.my_group.code))}</section>`;
+    ${s.stage_key==='closed'
+      ? `<section class="card"><h2>各間報社已批准作品</h2><p class="muted">按階段排列；點按報社名稱閱讀全文。</p>${approvedGallery(data.approved_submissions)}</section>`
+      : `<section><h2>本報社已批准作品</h2>${submissionCards((data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key && x.group_code===data.my_group.code))}</section>`}`;
 
   restoreFormState(formState);
   bindStageBrief();
