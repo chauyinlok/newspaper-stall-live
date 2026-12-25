@@ -438,8 +438,21 @@ function stageForm(stageKey, existing={}){
 
 async function refreshStudent(){
   if(!student) return;
-  const data=await rpc('student_get_state',{
-    p_join_code:student.joinCode,p_group_code:student.groupCode,p_claim_token:student.token});
+  let data;
+  try{
+    data=await rpc('student_get_state',{
+      p_join_code:student.joinCode,p_group_code:student.groupCode,p_claim_token:student.token});
+  }catch(e){
+    if(/not found|expired|not recognised/i.test(e.message||'')){
+      student=null;
+      localStorage.removeItem('studentClaim');
+      clearInterval(pollTimer);
+      await renderStudent();
+      app.insertAdjacentHTML('afterbegin','<section class="card error">之前嘅課堂已完結或加入碼已過期，請輸入老師新俾嘅加入碼。</section>');
+      return;
+    }
+    throw e;
+  }
   const s=data.session;
   const mine=(data.my_submissions||[]).find(x=>x.stage_key===s.stage_key);
   const formState=captureFormState();
@@ -540,7 +553,20 @@ async function renderProjector(){
   startPolling(refreshProjector);
 }
 async function refreshProjector(){
-  const data=await rpc('projector_get_state',{p_join_code:projectorCode});
+  let data;
+  try{
+    data=await rpc('projector_get_state',{p_join_code:projectorCode});
+  }catch(e){
+    if(/not found|expired/i.test(e.message||'')){
+      projectorCode='';
+      localStorage.removeItem('projectorCode');
+      clearInterval(pollTimer);
+      await renderProjector();
+      app.insertAdjacentHTML('afterbegin','<section class="card error">之前嘅課堂已完結或加入碼已過期，請輸入新加入碼。</section>');
+      return;
+    }
+    throw e;
+  }
   const s=data.session;
   const current=(data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key);
   app.innerHTML=`
