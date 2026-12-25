@@ -2,6 +2,12 @@ const app = document.querySelector('#app');
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode') || 'student';
 const cfg = window.APP_CONFIG || {};
+const APP_VERSION='20261225-R02';
+const CONTENT_VERSION='mongkok-v2';
+const EXPORT_VERSION=3;
+const STAGE_ORDER=['lobby','observation','news_flash','ai_draft','ai_check','rewrite','headline','headline_vote','roleplay','ai_critique','reflection','closed'];
+function stageLabel(k){const i=STAGE_ORDER.indexOf(k);return `${String(i+1).padStart(2,'0')}/12 ${STAGES[k]?.title||k}`;}
+function versionFooter(extra=''){return `<footer class="version-footer">新聞實驗室 · App ${APP_VERSION} · Content ${CONTENT_VERSION}${extra?` · ${esc(extra)}`:''}</footer>`;}
 
 const STAGES = {
   lobby: { title: '報社成立／等待開始', fields: [] },
@@ -16,7 +22,9 @@ const STAGES = {
     ['scenario_3','情境三：教育局宣布 DSE 新增 AI 科。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
     ['scenario_4','情境四：今早港鐵站突然停電，大批乘客滯留。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
     ['scenario_5','情境五：網上流傳未經證實的過期食物消息，涉事商戶公開否認。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
-    ['scenario_6','情境六：同班同學舉行生日派對。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']]
+    ['scenario_6','情境六：同班同學舉行生日派對。最主要的新聞價值是？','choice',['影響力','時效性','接近性','衝突性','人情趣味']],
+    ['hardest_scenario','六個情境中，你哋認為邊一題最難決定？','choice',['情境一','情境二','情境三','情境四','情境五','情境六']],
+    ['news_reason','點解你哋會揀呢個答案，而唔係另一個？','textarea']
   ]},
   ai_draft: { title: 'AI 寫稿', fields: [
     ['ai_tool','使用嘅 AI 工具／模型（如知道）','text'],
@@ -24,12 +32,12 @@ const STAGES = {
     ['ai_output','貼上 AI 生成原文','textarea']
   ]},
   ai_check: { title: 'AI 稿體檢', fields: [
-    ['check_names_addresses','人名、地址是否真實可查？','choice',['可信','不可信']],
-    ['check_quotes','引語是否可信？','choice',['可信','不可信']],
-    ['check_data','數據能否核實？','choice',['可信','不可信']],
-    ['check_observation','有沒有真正的現場觀察？','choice',['可信','不可信']],
-    ['check_human_detail','有沒有具體的人味和細節？','choice',['可信','不可信']],
-    ['check_overall','整體是否可信？','choice',['可信','不可信']],
+    ['check_names_addresses','人物、地點','choice',['有證據支持','未能核實','與證據矛盾']],
+    ['check_quotes','引語','choice',['有來源','未能核實','與證據矛盾','沒有引語']],
+    ['check_data','數據','choice',['有來源','未能核實','與證據矛盾','沒有數據']],
+    ['check_observation','現場觀察','choice',['有來源','沒有來源','沒有描寫']],
+    ['check_human_detail','人情細節','choice',['具體','空泛','沒有']],
+    ['check_overall','整體可刊性','choice',['可刊','需修改','不可刊']],
     ['evidence','證據：引用原文，說明你點樣判斷','textarea'],
     ['verdict','你信唔信呢篇報道？點解？','textarea']
   ]},
@@ -53,7 +61,10 @@ const STAGES = {
     ['ai_tool','使用嘅 AI 工具／模型（如知道）','text'],
     ['prompt','實際使用嘅 prompt','textarea'],
     ['ai_critique','貼上 AI 批改原文','textarea'],
-    ['rebuttal','你唔同意邊一點？點反駁？','textarea']
+    ['critique_quote','引用一項 AI 評語','textarea'],
+    ['critique_stance','你同意、部分同意，定不同意？','choice',['同意','部分同意','不同意']],
+    ['critique_evidence','請引用你哋篇稿或者影片證據，解釋原因','textarea'],
+    ['revision_decision','最後你哋會唔會修改文章？點解？','textarea']
   ]},
   reflection: { title: '反思', fields: [
     ['reflection','今日我最記得嘅一樣嘢','textarea']
@@ -79,9 +90,9 @@ const STAGE_CONTENT = {
   },
   news_flash: {
     kicker:'第三幕', headline:'新聞價值快閃戰',
-    instructions:['五個新聞價值：影響力、時效性、接近性、衝突性、人情趣味。','逐個情境選擇最主要的一個新聞價值。','六題完成後提交，等老師逐題講解。'],
+    instructions:['五個新聞價值：影響力、時效性、接近性、衝突性、人情趣味。','逐個情境選擇最主要的一個新聞價值。','再指出最難決定的一題，並解釋理由。','新聞價值可以重疊；有證據的判斷比猜中參考答案更重要。'],
     revealAudience:['teacher','projector'],
-    revealTitle:'老師參考答案', reveal:'1. 人情趣味\n2. 接近性\n3. 影響力\n4. 時效性\n5. 衝突性\n6. 人情趣味（但新聞價值較低）'
+    revealTitle:'編輯部參考判斷（並非唯一答案）', reveal:'1. 人情趣味\n2. 接近性\n3. 影響力\n4. 時效性\n5. 衝突性\n6. 人情趣味（但新聞價值較低）'
   },
   ai_draft: {
     kicker:'第四幕', headline:'AI 記者實驗室',
@@ -92,7 +103,7 @@ const STAGE_CONTENT = {
   },
   ai_check: {
     kicker:'第五幕', headline:'AI 稿體檢',
-    instructions:['逐項檢查 AI 原文，按「可信」或「不可信」。','在證據欄引用原文，說明判斷理由。','最後判斷：你信不信這篇報道？為什麼？'],
+    instructions:['分開判斷「有證據支持」、「未能核實」與「與證據矛盾」。','人情細節是否具體，不等於內容是否真實。','在證據欄引用原文，最後判斷整體可刊性。'],
     revealTitle:'六項檢查', reveal:'1. 人名、地址是否真實可查？\n2. 引語是真訪問，還是 AI 捏造？\n3. 數據能否核實？\n4. 有沒有真正的現場觀察？\n5. 有沒有具體的人味和細節？\n6. 整體是否可信？'
   },
   rewrite: {
@@ -128,7 +139,7 @@ const STAGE_CONTENT = {
   },
   closed: {
     kicker:'完結', headline:'活動完結',
-    instructions:['謝謝各間報社。','請等老師作最後總結。']
+    instructions:['活動已完結。以下為各間報社獲批准公開的作品。','請等老師作最後總結。']
   }
 };
 
@@ -141,9 +152,10 @@ function stageBrief(stageKey, audience='student'){
     <div class="stage-kicker">${esc(c.kicker)}</div>
     <h2>${esc(c.headline)}</h2>
     <ol>${c.instructions.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+    ${c.videoUrl ? `<p><a class="video-link" href="${esc(c.videoUrl)}" target="_blank" rel="noopener">觀看參考影片</a></p>` : ''}
     ${c.copyPrompt ? `<div class="prompt-box"><h3>標準 Prompt</h3><div class="payload">${esc(c.copyPrompt)}</div>
       ${audience==='student' ? '<button class="primary" id="copyPrompt">複製 Prompt</button>' : ''}</div>` : ''}
-    ${c.reveal ? `<details class="reveal" data-reveal-id="${revealId}" ${openReveals.has(revealId)?'open':''}>
+    ${c.reveal && (!c.revealAudience || c.revealAudience.includes(audience)) ? `<details class="reveal" data-reveal-id="${revealId}" ${openReveals.has(revealId)?'open':''}>
       <summary>${esc(c.revealTitle || '顯示內容')}</summary><div class="payload">${esc(c.reveal)}</div></details>` : ''}
   </section>`;
 }
@@ -212,6 +224,18 @@ async function rpc(name, args={}){
   return data;
 }
 
+const STAGE_REFERENCES={ai_check:['ai_draft'],rewrite:['observation','ai_draft','ai_check'],headline:['rewrite'],roleplay:['rewrite','headline'],ai_critique:['rewrite','headline'],reflection:['ai_draft','ai_check','rewrite','ai_critique']};
+function ownFolder(stageKey,mySubmissions){
+  const refs=STAGE_REFERENCES[stageKey]||[];
+  if(!refs.length) return '';
+  const items=refs.map(k=>(mySubmissions||[]).find(x=>x.stage_key===k)).filter(Boolean);
+  return `<section class="card"><h2>本報社資料夾（唯讀）</h2>${items.length?items.map(x=>`<details class="gallery-item"><summary>${esc(stageLabel(x.stage_key))}</summary><pre>${esc(payloadText(x.payload,x.stage_key))}</pre></details>`).join(''):'<p class="muted">暫時未有上一階段作品。</p>'}</section>`;
+}
+function progressMatrix(data){
+  const stages=STAGE_ORDER.filter(k=>STAGES[k].fields.length);
+  const cell=(g,k)=>{const x=(data.submissions||[]).find(v=>v.group_code===g.code&&v.stage_key===k);return !x?'⚪':x.status==='approved'?'✅':x.status==='pending'?'🟡':'⚫';};
+  return `<div class="matrix-wrap"><table class="progress-matrix"><thead><tr><th>階段</th>${data.groups.map(g=>`<th>${g.code}</th>`).join('')}</tr></thead><tbody>${stages.map(k=>`<tr><th>${esc(STAGES[k].title)}</th>${data.groups.map(g=>`<td>${cell(g,k)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="muted">⚪ 未提交 · 🟡 待審 · ✅ 已批准公開 · ⚫ 不公開</p></div>`;
+}
 function submissionCards(submissions, teacher=false){
   if(!submissions?.length) return '<p class="muted">暫時未有提交。</p>';
   return `<div class="grid">${submissions.map(s=>`
@@ -323,11 +347,11 @@ async function refreshTeacher(){
       <p>學生端：<a href="${studentUrl}" target="_blank">${studentUrl}</a></p>
       <p>投影端：<a href="${projectorUrl}" target="_blank">${projectorUrl}</a></p>
       <p><span class="badge">${s.group_count} 間報社</span>
-      <span class="badge">${esc(STAGES[s.stage_key]?.title||s.stage_key)}</span>
+      <span class="badge">${esc(stageLabel(s.stage_key))}</span>
       <span class="badge">${esc(s.status)}</span></p>
       <div class="toolbar">
         <div><label>目前階段</label><select id="stage">
-          ${Object.entries(STAGES).map(([k,v])=>`<option value="${k}" ${k===selectedStage?'selected':''}>${esc(v.title)}</option>`).join('')}
+          ${Object.entries(STAGES).map(([k,v])=>`<option value="${k}" ${k===selectedStage?'selected':''}>${esc(stageLabel(k))}</option>`).join('')}
         </select></div>
         <div><label>提交狀態</label><select id="status">
           ${['open','locked','closed'].map(x=>`<option ${x===selectedStatus?'selected':''}>${x}</option>`).join('')}
@@ -336,14 +360,16 @@ async function refreshTeacher(){
       </div>
       <button class="primary" id="manualRefreshTeacher">收集最新提交</button>
       <span class="muted">最後收集：${refreshedAt()}</span><br>
-      <button class="ghost" id="exportJson">匯出 JSON</button>
+      <label>資料類型</label><select id="sessionType"><option value="technical_pilot">技術試行</option><option value="teaching_pilot">教學試行</option><option value="main_study">正式研究</option></select>
+      <button class="ghost" id="exportJson">收集最新快照並匯出 JSON</button>
       <button class="ghost" id="exportCsv">匯出 CSV</button>
       <button class="danger" id="deleteSession">刪除課堂資料</button>
     </section>
     ${stageBrief(s.stage_key,'teacher')}
+    <section class="card"><h2>報社進度矩陣</h2><p>本階段已提交 ${(data.submissions||[]).filter(x=>x.stage_key===s.stage_key).length}/${s.group_count}</p>${progressMatrix(data)}</section>
     <section><h2>提交審核（待審 ${(data.submissions||[]).filter(x=>x.status==='pending').length} 項）</h2>${submissionCards(data.submissions,true)}</section>
     <section class="card"><h2>報社</h2>${groupCards(data.groups)}</section>
-    <section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>`;
+    <section class="card"><h2>投票結果（集體投票）</h2>${voteResults(data.vote_results)}</section>${versionFooter(`課堂 ${s.join_code} · ${stageLabel(s.stage_key)}`)}`;
 
   restoreFormState(formState,box);
   bindStageBrief();
@@ -351,9 +377,10 @@ async function refreshTeacher(){
   document.querySelector('#manualRefreshTeacher').onclick=()=>refreshTeacher();
   document.querySelector('#setStage').onclick=async()=>{
     try{
+      const stageKey=document.querySelector('#stage').value;
       await rpc('teacher_set_stage',{p_session_id:teacherSessionId,
-        p_stage_key:document.querySelector('#stage').value,
-        p_status:document.querySelector('#status').value});
+        p_stage_key:stageKey,
+        p_status:stageKey==='closed'?'closed':document.querySelector('#status').value});
       refreshTeacher();
     }catch(e){showError(e);}
   };
@@ -361,12 +388,24 @@ async function refreshTeacher(){
     try{await rpc('teacher_moderate',{p_submission_id:btn.dataset.moderate,p_status:btn.dataset.status});refreshTeacher();}
     catch(e){showError(e);}
   });
-  document.querySelector('#exportJson').onclick=()=>download(
-    `newspaper-stall-${s.join_code}.json`,
-    JSON.stringify({...data,export_version:2,exported_at:new Date().toISOString()},null,2),
-    'application/json');
-  document.querySelector('#exportCsv').onclick=()=>download(
-    `newspaper-stall-${s.join_code}.csv`,toCsv(data.submissions),'text/csv;charset=utf-8');
+  const freshExport=async()=>{
+    const snapshot=await rpc('teacher_get_session',{p_session_id:teacherSessionId});
+    const now=new Date().toISOString();
+    return {...snapshot,export_version:EXPORT_VERSION,
+      metadata:{session_type:document.querySelector('#sessionType').value,
+        include_in_learning_analysis:document.querySelector('#sessionType').value!=='technical_pilot',
+        app_version:APP_VERSION,content_version:CONTENT_VERSION,schema_version:'current',
+        snapshot_at:now,exported_at:now,timezone:'Asia/Hong_Kong',
+        group_count:snapshot.session.group_count,submission_unit:'group',voting_unit:'group'}};
+  };
+  document.querySelector('#exportJson').onclick=async()=>{
+    try{const fresh=await freshExport();download(`newspaper-stall-${s.join_code}.json`,JSON.stringify(fresh,null,2),'application/json');}
+    catch(e){showError(e);}
+  };
+  document.querySelector('#exportCsv').onclick=async()=>{
+    try{const fresh=await freshExport();download(`newspaper-stall-${s.join_code}.csv`,toCsv(fresh.submissions),'text/csv;charset=utf-8');}
+    catch(e){showError(e);}
+  };
   document.querySelector('#deleteSession').onclick=async()=>{
     if(!confirm('確定刪除呢個課堂所有原始資料？刪除前請先匯出。')) return;
     try{await rpc('teacher_delete_session',{p_session_id:teacherSessionId});
@@ -395,6 +434,19 @@ function toCsv(submissions){
 let student = JSON.parse(localStorage.getItem('studentClaim') || 'null');
 
 async function renderStudent(){
+  const requestedCode=(params.get('code')||'').toUpperCase();
+  if(student && requestedCode && requestedCode!==student.joinCode){
+    app.innerHTML=`<section class="card"><h2>你目前已加入另一個課堂</h2>
+      <p>目前課堂：<strong>${esc(student.joinCode)}</strong>（${esc(student.groupCode)} 組）</p>
+      <p>新課堂：<strong>${esc(requestedCode)}</strong></p>
+      <button class="primary" id="staySession">繼續目前課堂</button>
+      <button class="ghost" id="switchSession">切換至新課堂</button></section>${versionFooter()}`;
+    document.querySelector('#staySession').onclick=()=>refreshStudent();
+    document.querySelector('#switchSession').onclick=()=>{
+      student=null;localStorage.removeItem('studentClaim');renderStudent();
+    };
+    return;
+  }
   if(!student){
     const presetCode=params.get('code')||'';
     app.innerHTML=`<section class="card"><h2>學生加入</h2>
@@ -434,7 +486,7 @@ async function renderStudent(){
 function stageForm(stageKey, existing={}){
   const stage=STAGES[stageKey];
   if(!stage || !stage.fields.length) return '';
-  return `${stageBrief(stageKey,'student')}<section class="card"><h2>${esc(stage.title)}｜提交</h2>
+  return `<section class="card"><h2>${esc(stageLabel(stageKey))}｜提交</h2>
     ${stage.fields.map(([key,label,type,options])=>`
       <label>${esc(label)}</label>
       ${type==='choice'
@@ -490,19 +542,22 @@ async function refreshStudent(){
     <section class="card own-group">
       <span class="badge">${esc(data.my_group.code)} 組</span>
       <h2>${esc(data.my_group.name)}</h2>
-      <p>目前階段：<strong>${esc(STAGES[s.stage_key]?.title||s.stage_key)}</strong>
+      <p>課堂：<strong>${esc(s.join_code)}</strong> · 目前階段：<strong>${esc(stageLabel(s.stage_key))}</strong>
       · 狀態：<strong>${esc(s.status)}</strong></p>
       <button class="primary" id="manualRefreshStudent">檢查老師最新階段／批准結果</button>
       <span class="muted">最後檢查：${refreshedAt()}</span>
       <button class="ghost" id="leave">離開呢部裝置嘅組別</button>
     </section>
+    ${stageBrief(s.stage_key,'student')}
+    ${ownFolder(s.stage_key,data.my_submissions)}
+    ${s.stage_key==='ai_critique' ? critiquePromptBox(data.my_submissions) : ''}
     ${s.status==='open' ? stageForm(s.stage_key,mine?.payload||{}) :
-      '<section class="card"><p>老師暫時鎖定提交，請等指示。</p></section>'}
-    ${s.stage_key==='headline_vote' && s.status==='open' ? voteForm(data.groups,data.my_group.code) : ''}
-    ${s.stage_key==='headline_vote' ? `<section class="card"><h2>投票結果</h2>${voteResults(data.vote_results)}</section>` : ''}
+      `<section class="card"><p>${s.stage_key==='closed'?'活動已完結。以下為各間報社獲批准公開的作品。':'老師暫時鎖定提交，請閱讀以上指示並等候指示。'}</p></section>`}
+    ${s.stage_key==='headline_vote' && s.status==='open' ? voteForm(data.approved_submissions,data.my_group.code) : ''}
+    ${s.stage_key==='headline_vote' && s.status!=='open' ? `<section class="card"><h2>投票結果（集體投票）</h2>${voteResults(data.vote_results)}</section>` : ''}
     ${s.stage_key==='closed'
       ? `<section class="card"><h2>各間報社已批准作品</h2><p class="muted">按階段排列；點按報社名稱閱讀全文。</p>${approvedGallery(data.approved_submissions)}</section>`
-      : `<section><h2>本報社已批准作品</h2>${submissionCards((data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key && x.group_code===data.my_group.code))}</section>`}`;
+      : `<section><h2>本報社已批准作品</h2>${submissionCards((data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key && x.group_code===data.my_group.code))}</section>`}${versionFooter(`課堂 ${s.join_code} · ${stageLabel(s.stage_key)}`)}`;
 
   restoreFormState(formState);
   bindStageBrief();
@@ -521,21 +576,40 @@ async function refreshStudent(){
   if(submit) submit.onclick=async()=>{
     const payload={};
     STAGES[s.stage_key].fields.forEach(([key])=>payload[key]=document.querySelector(`#field-${key}`).value);
+    const missing=STAGES[s.stage_key].fields.filter(([key])=>!String(payload[key]||'').trim());
+    if(missing.length){alert(`請先完成：${missing.map(([,label])=>label).join('、')}`);return;}
     try{
       await rpc('student_submit',{p_join_code:student.joinCode,p_group_code:student.groupCode,
         p_claim_token:student.token,p_stage_key:s.stage_key,p_payload:payload});
       alert('已提交，等老師審核。');refreshStudent();
     }catch(e){showError(e);}
   };
+  const copyCritique=document.querySelector('#copyCritiquePrompt');
+  if(copyCritique) copyCritique.onclick=async()=>{
+    const rewrite=(data.my_submissions||[]).find(x=>x.stage_key==='rewrite')?.payload?.rewrite||'';
+    const headline=(data.my_submissions||[]).find(x=>x.stage_key==='headline')?.payload?.headline||'';
+    const full=`${AI_CRITIQUE_PROMPT.replace('【在此貼上你組的改寫稿】','')}\n【新聞標題】\n${headline}\n\n【學生改寫稿】\n${rewrite}`;
+    try{await navigator.clipboard.writeText(full);copyCritique.textContent='已複製';
+      const promptField=document.querySelector('#field-prompt');if(promptField)promptField.value=full;}
+    catch{alert('未能自動複製，請長按完整 Prompt 手動複製。');}
+  };
   bindVoteButtons();
 }
 
-function voteForm(groups,myCode){
+function critiquePromptBox(mySubmissions){
+  const rewrite=(mySubmissions||[]).find(x=>x.stage_key==='rewrite')?.payload?.rewrite||'（未找到本報社改寫稿）';
+  const headline=(mySubmissions||[]).find(x=>x.stage_key==='headline')?.payload?.headline||'（未找到本報社標題）';
+  const full=`${AI_CRITIQUE_PROMPT.replace('【在此貼上你組的改寫稿】','')}\n【新聞標題】\n${headline}\n\n【學生改寫稿】\n${rewrite}`;
+  return `<section class="card"><h2>完整 AI 批改 Prompt</h2><div class="payload">${esc(full)}</div><button class="primary" id="copyCritiquePrompt">複製完整批改 Prompt</button></section>`;
+}
+function voteForm(approvedSubmissions,myCode){
   let voterToken=localStorage.getItem('voterToken');
   if(!voterToken){voterToken=randomToken();localStorage.setItem('voterToken',voterToken);}
-  const choices=category=>groups.filter(g=>g.code!==myCode)
-    .map(g=>`<button type="button" class="choice-button" data-vote-choice="${category}" data-vote-target="${g.code}">${g.code} 組 · ${esc(g.name||'')}</button>`).join('');
-  return `<section class="card"><h2>標題投票</h2>
+  const candidates=(approvedSubmissions||[]).filter(x=>x.stage_key==='headline'&&x.group_code!==myCode&&x.payload?.headline);
+  const choices=category=>candidates.length?candidates
+    .map(x=>`<button type="button" class="choice-button" data-vote-choice="${category}" data-vote-target="${x.group_code}">${x.group_code} 組 · ${esc(x.group_name||'')}<br><strong>${esc(x.payload.headline)}</strong></button>`).join('')
+    : '<p class="muted">暫時未有已批准公開的候選標題。</p>';
+  return `<section class="card"><h2>標題投票（每間報社集體投一票）</h2><p class="muted">只能投已批准公開的標題；結果待老師鎖定投票後公布。</p>
     <label>最專業標題</label><input type="hidden" id="voteProfessional" value="">
     <div class="choice-row">${choices('professional')}</div>
     <button class="primary" data-vote="professional">投最專業</button>
@@ -600,19 +674,20 @@ async function refreshProjector(){
     throw e;
   }
   const s=data.session;
-  const current=(data.approved_submissions||[]).filter(x=>x.stage_key===s.stage_key);
+  const displayStage=s.stage_key==='headline_vote'?'headline':s.stage_key;
+  const current=(data.approved_submissions||[]).filter(x=>x.stage_key===displayStage);
   app.innerHTML=`
     <section class="card projector-head">
       <div><p class="muted">加入碼</p><div class="join-code">${esc(s.join_code)}</div></div>
-      <div><h2>${esc(STAGES[s.stage_key]?.title||s.stage_key)}</h2>
+      <div><h2>${esc(stageLabel(s.stage_key))}</h2>
       <p>${s.group_count} 間報社 · ${esc(s.status)}</p>
       <button class="primary" id="manualRefreshProjector">更新投影內容</button>
       <span class="muted">最後更新：${refreshedAt()}</span></div>
     </section>
     ${stageBrief(s.stage_key,'projector')}
     <section class="card"><h2 class="projector-section-title">各間報社</h2>${groupCards(data.groups,true)}</section>
-    ${s.stage_key==='headline_vote' ? `<section class="card"><h2 class="projector-section-title">投票結果</h2>${voteResults(data.vote_results)}</section>` : ''}
-    <section><h2 class="projector-section-title">已批准作品</h2>${submissionCards(current)}</section>`;
+    ${s.stage_key==='headline_vote' && s.status!=='open' ? `<section class="card"><h2 class="projector-section-title">投票結果（集體投票）</h2>${voteResults(data.vote_results)}</section>` : ''}
+    <section><h2 class="projector-section-title">${s.stage_key==='headline_vote'?'候選標題':'已批准作品'}</h2>${submissionCards(current)}</section>${versionFooter(`課堂 ${s.join_code} · ${stageLabel(s.stage_key)}`)}`;
   bindStageBrief();
   document.querySelector('#manualRefreshProjector').onclick=()=>refreshProjector();
 }

@@ -70,3 +70,9 @@ footer{text-align:center;color:var(--muted);padding:24px}
 .gallery-item{border-top:1px solid #eee;padding:.8rem 0}
 .gallery-item>summary{font-weight:700;cursor:pointer}
 .gallery-item pre{white-space:pre-wrap;line-height:1.7;font-family:inherit}
+
+.version-footer{margin:2rem 0 1rem;text-align:center;color:#666;font-size:.9rem}
+.matrix-wrap{overflow-x:auto}
+.progress-matrix{border-collapse:collapse;min-width:640px;width:100%}
+.progress-matrix th,.progress-matrix td{border:1px solid #ddd;padding:.45rem;text-align:center}
+.progress-matrix th:first-child{text-align:left}
