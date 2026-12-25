@@ -193,10 +193,10 @@ if(!cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes('PASTE_') ||
 }
 
 const db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY);
-let pollTimer = null;
-function startPolling(fn, ms=2500){
-  clearInterval(pollTimer);
-  pollTimer = setInterval(()=>fn().catch(()=>{}), ms);
+// Manual-refresh design: no timed polling on any surface.
+// Re-rendering under a student or teacher destroys focus and unsubmitted choices.
+function refreshedAt(){
+  return new Date().toLocaleTimeString('zh-HK',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 }
 
 async function rpc(name, args={}){
@@ -294,7 +294,6 @@ async function renderTeacher(){
   };
   if(teacherSessionId){
     await refreshTeacher();
-    startPolling(refreshTeacher);
   }
 }
 
@@ -328,6 +327,8 @@ async function refreshTeacher(){
         </select></div>
         <div><button class="primary" id="setStage">更新階段</button></div>
       </div>
+      <button class="primary" id="manualRefreshTeacher">收集最新提交</button>
+      <span class="muted">最後收集：${refreshedAt()}</span><br>
       <button class="ghost" id="exportJson">匯出 JSON</button>
       <button class="ghost" id="exportCsv">匯出 CSV</button>
       <button class="danger" id="deleteSession">刪除課堂資料</button>
@@ -340,6 +341,7 @@ async function refreshTeacher(){
   restoreFormState(formState,box);
   bindStageBrief();
   if(window.QRCode) QRCode.toCanvas(document.querySelector('#qr'),studentUrl,{width:280});
+  document.querySelector('#manualRefreshTeacher').onclick=()=>refreshTeacher();
   document.querySelector('#setStage').onclick=async()=>{
     try{
       await rpc('teacher_set_stage',{p_session_id:teacherSessionId,
@@ -414,7 +416,6 @@ async function renderStudent(){
     return;
   }
   await refreshStudent();
-  startPolling(refreshStudent);
 }
 
 function stageForm(stageKey, existing={}){
@@ -446,7 +447,6 @@ async function refreshStudent(){
     if(/not found|expired|not recognised/i.test(e.message||'')){
       student=null;
       localStorage.removeItem('studentClaim');
-      clearInterval(pollTimer);
       await renderStudent();
       app.insertAdjacentHTML('afterbegin','<section class="card error">之前嘅課堂已完結或加入碼已過期，請輸入老師新俾嘅加入碼。</section>');
       return;
@@ -463,6 +463,8 @@ async function refreshStudent(){
       <h2>${esc(data.my_group.name)}</h2>
       <p>目前階段：<strong>${esc(STAGES[s.stage_key]?.title||s.stage_key)}</strong>
       · 狀態：<strong>${esc(s.status)}</strong></p>
+      <button class="primary" id="manualRefreshStudent">檢查老師最新階段／批准結果</button>
+      <span class="muted">最後檢查：${refreshedAt()}</span>
       <button class="ghost" id="leave">離開呢部裝置嘅組別</button>
     </section>
     ${s.status==='open' ? stageForm(s.stage_key,mine?.payload||{}) :
@@ -478,9 +480,10 @@ async function refreshStudent(){
     document.querySelectorAll(`[data-choice-field="${btn.dataset.choiceField}"]`)
       .forEach(x=>x.classList.toggle('selected',x===btn));
   });
+  document.querySelector('#manualRefreshStudent').onclick=()=>refreshStudent();
   document.querySelector('#leave').onclick=()=>{
     if(confirm('離開後，呢部裝置要重新領取組別；已領取組別可能需要老師處理。')){
-      student=null;localStorage.removeItem('studentClaim');clearInterval(pollTimer);renderStudent();
+      student=null;localStorage.removeItem('studentClaim');renderStudent();
     }
   };
   const submit=document.querySelector('#submitWork');
@@ -550,7 +553,6 @@ async function renderProjector(){
     return;
   }
   await refreshProjector();
-  startPolling(refreshProjector);
 }
 async function refreshProjector(){
   let data;
@@ -560,7 +562,6 @@ async function refreshProjector(){
     if(/not found|expired/i.test(e.message||'')){
       projectorCode='';
       localStorage.removeItem('projectorCode');
-      clearInterval(pollTimer);
       await renderProjector();
       app.insertAdjacentHTML('afterbegin','<section class="card error">之前嘅課堂已完結或加入碼已過期，請輸入新加入碼。</section>');
       return;
@@ -573,13 +574,16 @@ async function refreshProjector(){
     <section class="card projector-head">
       <div><p class="muted">加入碼</p><div class="join-code">${esc(s.join_code)}</div></div>
       <div><h2>${esc(STAGES[s.stage_key]?.title||s.stage_key)}</h2>
-      <p>${s.group_count} 間報社 · ${esc(s.status)}</p></div>
+      <p>${s.group_count} 間報社 · ${esc(s.status)}</p>
+      <button class="primary" id="manualRefreshProjector">更新投影內容</button>
+      <span class="muted">最後更新：${refreshedAt()}</span></div>
     </section>
     ${stageBrief(s.stage_key,'projector')}
     <section class="card"><h2 class="projector-section-title">各間報社</h2>${groupCards(data.groups,true)}</section>
     ${s.stage_key==='headline_vote' ? `<section class="card"><h2 class="projector-section-title">投票結果</h2>${voteResults(data.vote_results)}</section>` : ''}
     <section><h2 class="projector-section-title">已批准作品</h2>${submissionCards(current)}</section>`;
   bindStageBrief();
+  document.querySelector('#manualRefreshProjector').onclick=()=>refreshProjector();
 }
 
 (async()=>{
