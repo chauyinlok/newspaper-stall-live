@@ -33,7 +33,7 @@ const STAGES = {
     ['source_labels','新增內容來源標示（已證實／合理想像待證實／不可刊登）','textarea']
   ]},
   headline: { title: '頭版標題生死戰', fields: [
-    ['media_identity','媒體身份','select',['嚴肅大報','免費報紙','網媒','社交媒體小編']],
+    ['media_identity','媒體身份','choice',['嚴肅大報','免費報紙','網媒','社交媒體小編']],
     ['headline','標題','text'],
     ['reader_reason','目標讀者係邊個？你想佢有咩感覺／行動？','textarea']
   ]},
@@ -41,7 +41,7 @@ const STAGES = {
   roleplay: { title: '你肯唔肯刊？角色扮演', fields: [
     ['questions','記者問咗咩關鍵問題？','textarea'],
     ['source_response','陳伯回應要點','textarea'],
-    ['decision','總編輯判決','select',['照刊','刊但要改','唔刊']],
+    ['decision','總編輯判決','choice',['照刊','刊但要改','唔刊']],
     ['reason','判決理由（新聞價值＋對陳伯嘅影響）','textarea']
   ]},
   ai_critique: { title: 'AI 終極對決', fields: [
@@ -486,18 +486,33 @@ async function refreshStudent(){
 function voteForm(groups,myCode){
   let voterToken=localStorage.getItem('voterToken');
   if(!voterToken){voterToken=randomToken();localStorage.setItem('voterToken',voterToken);}
-  const options=groups.filter(g=>g.code!==myCode)
-    .map(g=>`<option value="${g.code}">${g.code} 組 · ${esc(g.name||'')}</option>`).join('');
+  const choices=category=>groups.filter(g=>g.code!==myCode)
+    .map(g=>`<button type="button" class="choice-button" data-vote-choice="${category}" data-vote-target="${g.code}">${g.code} 組 · ${esc(g.name||'')}</button>`).join('');
   return `<section class="card"><h2>標題投票</h2>
-    <label>最專業標題</label><select id="voteProfessional">${options}</select>
+    <label>最專業標題</label><input type="hidden" id="voteProfessional" value="">
+    <div class="choice-row">${choices('professional')}</div>
     <button class="primary" data-vote="professional">投最專業</button>
-    <label>最呃 Click 標題</label><select id="voteClickbait">${options}</select>
+    <label>最呃 Click 標題</label><input type="hidden" id="voteClickbait" value="">
+    <div class="choice-row">${choices('clickbait')}</div>
     <button class="primary" data-vote="clickbait">投最呃 Click</button></section>`;
 }
 function bindVoteButtons(){
+  document.querySelectorAll('[data-vote-choice]').forEach(btn=>btn.onclick=()=>{
+    const input=document.querySelector(btn.dataset.voteChoice==='professional'?'#voteProfessional':'#voteClickbait');
+    input.value=btn.dataset.voteTarget;
+    document.querySelectorAll(`[data-vote-choice="${btn.dataset.voteChoice}"]`)
+      .forEach(x=>x.classList.toggle('selected',x===btn));
+  });
+  // Restore selected vote buttons after polling redraws the page.
+  [['professional','#voteProfessional'],['clickbait','#voteClickbait']].forEach(([category,id])=>{
+    const value=document.querySelector(id)?.value;
+    document.querySelectorAll(`[data-vote-choice="${category}"]`)
+      .forEach(x=>x.classList.toggle('selected',x.dataset.voteTarget===value));
+  });
   document.querySelectorAll('[data-vote]').forEach(btn=>btn.onclick=async()=>{
     const category=btn.dataset.vote;
     const target=document.querySelector(category==='professional'?'#voteProfessional':'#voteClickbait').value;
+    if(!target){alert('請先揀一間報社。');return;}
     try{
       await rpc('student_vote',{p_join_code:student.joinCode,
         p_voter_token:localStorage.getItem('voterToken'),
