@@ -2,7 +2,7 @@ const app = document.querySelector('#app');
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode') || 'student';
 const cfg = window.APP_CONFIG || {};
-const APP_VERSION='20261225-R02';
+const APP_VERSION='20261225-R03';
 const CONTENT_VERSION='mongkok-v2';
 const EXPORT_VERSION=3;
 const STAGE_ORDER=['lobby','observation','news_flash','ai_draft','ai_check','rewrite','headline','headline_vote','roleplay','ai_critique','reflection','closed'];
@@ -85,7 +85,9 @@ const STAGE_CONTENT = {
   },
   observation: {
     kicker:'第二幕', headline:'先看，再判斷',
-    instructions:['觀看紀錄片片段時，留意人物、動作、說話和社區關係。','不要急於下結論，先記錄你真正看見和聽見的證據。','完成後，在學生端提交三項觀察。'],
+    instructions:['觀看下方紀錄片時，留意人物、動作、說話和社區關係。','不要急於下結論，先記錄你真正看見和聽見的證據。','觀看期間可同時回答下方三條觀察問題。'],
+    videoUrl:'https://youtu.be/j3q2swa9FXE?si=v0htD7xz8Qw6N6mv',
+    videoEmbed:'https://www.youtube-nocookie.com/embed/j3q2swa9FXE',
     revealTitle:'五個新聞價值', reveal:'影響力｜時效性｜接近性｜衝突性｜人情趣味'
   },
   news_flash: {
@@ -96,8 +98,7 @@ const STAGE_CONTENT = {
   },
   ai_draft: {
     kicker:'第四幕', headline:'AI 記者實驗室',
-    instructions:['先觀看參考影片，留意超哥和報紙檔的真實處境。','複製下面的標準 prompt。','貼到你組慣用的 AI 工具生成報道。','將 AI 工具名稱、實際使用的 prompt 和 AI 原文貼回學生端。','不要在 AI 工具或本系統輸入姓名、學號或私人資料。'],
-    videoUrl:'https://youtu.be/j3q2swa9FXE?si=v0htD7xz8Qw6N6mv',
+    instructions:['複製下面的標準 prompt。','貼到你組慣用的 AI 工具生成報道。','將 AI 工具名稱、實際使用的 prompt 和 AI 原文貼回學生端。','不要在 AI 工具或本系統輸入姓名、學號或私人資料。'],
     copyPrompt:AI_DRAFT_PROMPT,
     revealTitle:'先不要改稿', reveal:'這一階段要保留 AI 原文。下一階段才逐項檢查它有沒有捏造、遺漏或假裝到過現場。'
   },
@@ -152,7 +153,8 @@ function stageBrief(stageKey, audience='student'){
     <div class="stage-kicker">${esc(c.kicker)}</div>
     <h2>${esc(c.headline)}</h2>
     <ol>${c.instructions.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
-    ${c.videoUrl ? `<p><a class="video-link" href="${esc(c.videoUrl)}" target="_blank" rel="noopener">觀看參考影片</a></p>` : ''}
+    ${c.videoEmbed ? `<div class="video-wrap"><iframe src="${esc(c.videoEmbed)}" title="紀錄片參考影片" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>` : ''}
+    ${c.videoUrl ? `<p><a class="video-link" href="${esc(c.videoUrl)}" target="_blank" rel="noopener">在 YouTube 開啟影片</a></p>` : ''}
     ${c.copyPrompt ? `<div class="prompt-box"><h3>標準 Prompt</h3><div class="payload">${esc(c.copyPrompt)}</div>
       ${audience==='student' ? '<button class="primary" id="copyPrompt">複製 Prompt</button>' : ''}</div>` : ''}
     ${c.reveal && (!c.revealAudience || c.revealAudience.includes(audience)) ? `<details class="reveal" data-reveal-id="${revealId}" ${openReveals.has(revealId)?'open':''}>
@@ -252,13 +254,18 @@ function submissionCards(submissions, teacher=false){
     </article>`).join('')}</div>`;
 }
 
-function groupCards(groups, projector=false){
-  return `<div class="${projector?'projector-groups':'grid compact'}">${(groups||[]).map(g=>`
-    <article class="card group-card">
+function groupCards(groups, projector=false, submissions=[]){
+  return `<div class="${projector?'projector-groups':'grid compact'}">${(groups||[]).map(g=>{
+    const decision=(submissions||[]).find(x=>x.group_code===g.code&&x.stage_key==='roleplay')?.payload?.decision;
+    const verdict=(submissions||[]).find(x=>x.group_code===g.code&&x.stage_key==='reflection')?.payload?.reflection;
+    return `<article class="card group-card">
+      ${decision?`<div class="decision-stamp">${esc(decision)}</div>`:''}
       <div class="group-letter">${esc(g.code)}</div>
       <strong class="group-name">${esc(g.name || '未命名')}</strong>
       <p class="muted">${g.claimed ? '已加入' : '等待加入'}</p>
-    </article>`).join('')}</div>`;
+      ${verdict?`<p class="final-verdict"><span>Final Verdict</span>${esc(verdict)}</p>`:''}
+    </article>`;
+  }).join('')}</div>`;
 }
 
 function voteResults(results){
@@ -368,7 +375,7 @@ async function refreshTeacher(){
     ${stageBrief(s.stage_key,'teacher')}
     <section class="card"><h2>報社進度矩陣</h2><p>本階段已提交 ${(data.submissions||[]).filter(x=>x.stage_key===s.stage_key).length}/${s.group_count}</p>${progressMatrix(data)}</section>
     <section><h2>提交審核（待審 ${(data.submissions||[]).filter(x=>x.status==='pending').length} 項）</h2>${submissionCards(data.submissions,true)}</section>
-    <section class="card"><h2>報社</h2>${groupCards(data.groups)}</section>
+    <section class="card"><h2>報社</h2>${groupCards(data.groups,false,data.submissions)}</section>
     <section class="card"><h2>投票結果（集體投票）</h2>${voteResults(data.vote_results)}</section>${versionFooter(`課堂 ${s.join_code} · ${stageLabel(s.stage_key)}`)}`;
 
   restoreFormState(formState,box);
@@ -685,8 +692,8 @@ async function refreshProjector(){
       <span class="muted">最後更新：${refreshedAt()}</span></div>
     </section>
     ${stageBrief(s.stage_key,'projector')}
-    <section class="card"><h2 class="projector-section-title">各間報社</h2>${groupCards(data.groups,true)}</section>
-    ${s.stage_key==='headline_vote' && s.status!=='open' ? `<section class="card"><h2 class="projector-section-title">投票結果（集體投票）</h2>${voteResults(data.vote_results)}</section>` : ''}
+    <section class="card"><h2 class="projector-section-title">各間報社</h2>${groupCards(data.groups,true,data.approved_submissions)}</section>
+    ${s.stage_key==='headline_vote' ? `<section class="card"><h2 class="projector-section-title">投票結果（集體投票）</h2>${voteResults(data.vote_results)}</section>` : ''}
     <section><h2 class="projector-section-title">${s.stage_key==='headline_vote'?'候選標題':'已批准作品'}</h2>${submissionCards(current)}</section>${versionFooter(`課堂 ${s.join_code} · ${stageLabel(s.stage_key)}`)}`;
   bindStageBrief();
   document.querySelector('#manualRefreshProjector').onclick=()=>refreshProjector();

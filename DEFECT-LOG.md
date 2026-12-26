@@ -61,3 +61,10 @@ students paste text from their own AI tools; no AI API.
 - AI critique now composes a complete prompt from the group's headline/rewrite and uses structured evidence-based evaluation fields.
 - News flash adds hardest-scenario and reasoning fields; AI check distinguishes supported/unverified/contradicted.
 - Required-field validation before submission; BUILD-GUIDE updated from polling to manual refresh.
+
+## R03 corrections, 2026-12-25
+
+- Moved the reference video from AI draft to documentary observation and embedded it above the three observation questions, with a YouTube fallback link.
+- Projector now shows collective vote counts during the voting stage after manual refresh; student results remain hidden until voting is locked/closed.
+- Approved roleplay editor decisions appear as a tilted red stamp on newspaper group cards.
+- Approved reflection text appears under each newspaper name as Final Verdict.

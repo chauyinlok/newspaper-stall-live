@@ -76,3 +76,10 @@ footer{text-align:center;color:var(--muted);padding:24px}
 .progress-matrix{border-collapse:collapse;min-width:640px;width:100%}
 .progress-matrix th,.progress-matrix td{border:1px solid #ddd;padding:.45rem;text-align:center}
 .progress-matrix th:first-child{text-align:left}
+
+.video-wrap{position:relative;width:100%;aspect-ratio:16/9;margin:1rem 0;background:#000;border-radius:14px;overflow:hidden}
+.video-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.group-card{position:relative;overflow:hidden}
+.decision-stamp{position:absolute;top:1rem;right:.7rem;transform:rotate(-9deg);border:3px solid #b91c1c;color:#b91c1c;border-radius:6px;padding:.18rem .55rem;font-weight:900;letter-spacing:.08em;background:rgba(255,255,255,.82);box-shadow:inset 0 0 0 1px rgba(185,28,28,.35)}
+.final-verdict{margin-top:.8rem;padding-top:.7rem;border-top:1px solid #ddd;line-height:1.55}
+.final-verdict span{display:block;color:#7c2d12;font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
